@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+*.env.local
+uploads/
+tmp-test-uploads/
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+.DS_Store
+coverage/

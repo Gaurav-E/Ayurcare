@@ -1,0 +1,412 @@
+// AyurCare data model. Follows the SRS (chapter 5) with fixes: one users table
+// with a role, profile tables for patients and doctors, order items split out
+// of orders, and tables for the community, content and feedback features.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  DOCTOR
+  PATIENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum Dosha {
+  VATA
+  PITTA
+  KAPHA
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum ContentType {
+  DIET
+  YOGA
+  LIFESTYLE
+  REMEDY
+}
+
+enum ArticleKind {
+  ARTICLE
+  BLOG
+  VIDEO
+  TALK
+}
+
+enum FeedbackStatus {
+  NEW
+  REVIEWED
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  firstName    String   @db.VarChar(50)
+  lastName     String   @db.VarChar(50)
+  email        String   @unique @db.VarChar(120)
+  passwordHash String
+  phone        String   @db.VarChar(20)
+  role         Role     @default(PATIENT)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patient        Patient?
+  doctor         Doctor?
+  refreshTokens  RefreshToken[]
+  passwordResets PasswordReset[]
+  cartItems      CartItem[]
+  orders         Order[]
+  posts          ForumPost[]
+  comments       ForumComment[]
+  likes          PostLike[]
+  articles       Article[]
+  content        LifestyleContent[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordReset {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  otpHash   String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_resets")
+}
+
+model Patient {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @unique
+  dateOfBirth DateTime? @db.Date
+  gender      Gender?
+  heightCm    Decimal?  @db.Decimal(5, 2)
+  weightKg    Decimal?  @db.Decimal(5, 2)
+  bloodGroup  String?   @db.VarChar(5)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  assessments  PrakritiAssessment[]
+  appointments Appointment[]
+  reports      HealthReport[]
+  dietPlans    DietPlan[]
+  feedback     Feedback[]
+
+  @@map("patients")
+}
+
+model Doctor {
+  id              Int     @id @default(autoincrement())
+  userId          Int     @unique
+  specialization  String  @db.VarChar(100)
+  experienceYears Int
+  qualification   String? @db.VarChar(120)
+  bio             String?
+  consultationFee Decimal @default(500) @db.Decimal(10, 2)
+  isVerified      Boolean @default(false)
+  user            User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  slots        AvailabilitySlot[]
+  appointments Appointment[]
+  reports      HealthReport[]
+  dietPlans    DietPlan[]
+  feedback     Feedback[]
+
+  @@map("doctors")
+}
+
+model AvailabilitySlot {
+  id          Int          @id @default(autoincrement())
+  doctorId    Int
+  startsAt    DateTime
+  endsAt      DateTime
+  doctor      Doctor       @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  appointment Appointment?
+
+  @@unique([doctorId, startsAt])
+  @@map("availability_slots")
+}
+
+model PrakritiAssessment {
+  id            Int      @id @default(autoincrement())
+  patientId     Int
+  answers       Json
+  prakriti      String   @db.VarChar(20)
+  dominantDosha Dosha
+  confidence    Float
+  vataPct       Float
+  pittaPct      Float
+  kaphaPct      Float
+  probabilities Json
+  modelVersion  String   @db.VarChar(40)
+  createdAt     DateTime @default(now())
+  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+  @@map("prakriti_assessments")
+}
+
+model Appointment {
+  id                Int               @id @default(autoincrement())
+  patientId         Int
+  doctorId          Int
+  slotId            Int?              @unique
+  scheduledAt       DateTime
+  reason            String?           @db.VarChar(255)
+  status            AppointmentStatus @default(SCHEDULED)
+  consultationNotes String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  patient           Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor            Doctor            @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  slot              AvailabilitySlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  reports           HealthReport[]
+
+  @@index([doctorId, scheduledAt])
+  @@index([patientId, scheduledAt])
+  @@map("appointments")
+}
+
+model HealthReport {
+  id            Int          @id @default(autoincrement())
+  patientId     Int
+  doctorId      Int
+  appointmentId Int?
+  reportDate    DateTime     @default(now()) @db.Date
+  diagnosis     String
+  prescription  String
+  fileName      String?
+  filePath      String?
+  createdAt     DateTime     @default(now())
+  patient       Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor        Doctor       @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([patientId])
+  @@map("health_reports")
+}
+
+/// A diet & lifestyle plan. Generated from the patient's dosha, customised by
+/// the patient, or prescribed by a doctor.
+model DietPlan {
+  id          Int      @id @default(autoincrement())
+  patientId   Int
+  doctorId    Int?
+  dosha       Dosha
+  title       String   @db.VarChar(120)
+  meals       Json // { breakfast: string[], lunch: string[], dinner: string[], snacks: string[] }
+  yoga        String[]
+  lifestyle   String[]
+  remedies    String[]
+  notes       String?
+  isCustom    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor      Doctor?  @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+
+  @@map("diet_plans")
+}
+
+/// Admin-managed diet, yoga, lifestyle and remedy content.
+model LifestyleContent {
+  id          Int         @id @default(autoincrement())
+  type        ContentType
+  dosha       Dosha?
+  title       String      @db.VarChar(150)
+  body        String
+  ailments    String[]
+  isPublished Boolean     @default(true)
+  createdById Int?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  createdBy   User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([type, dosha])
+  @@map("lifestyle_content")
+}
+
+model ProductCategory {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique @db.VarChar(100)
+  products Product[]
+
+  @@map("product_categories")
+}
+
+model Product {
+  id          Int             @id @default(autoincrement())
+  name        String          @db.VarChar(255)
+  description String
+  price       Decimal         @db.Decimal(10, 2)
+  stock       Int             @default(0)
+  imageUrl    String?
+  doshas      Dosha[]
+  ailments    String[]
+  isActive    Boolean         @default(true)
+  categoryId  Int
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  category    ProductCategory @relation(fields: [categoryId], references: [id])
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  productId Int
+  quantity  Int      @default(1)
+  addedAt   DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@map("cart_items")
+}
+
+model Order {
+  id              Int         @id @default(autoincrement())
+  userId          Int
+  status          OrderStatus @default(PENDING)
+  totalAmount     Decimal     @db.Decimal(10, 2)
+  shippingAddress String
+  paymentRef      String?     @db.VarChar(80)
+  trackingNumber  String?     @db.VarChar(80)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  user            User        @relation(fields: [userId], references: [id])
+  items           OrderItem[]
+
+  @@index([userId, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id           Int     @id @default(autoincrement())
+  orderId      Int
+  productId    Int
+  quantity     Int
+  priceAtOrder Decimal @db.Decimal(10, 2)
+  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product      Product @relation(fields: [productId], references: [id])
+
+  @@map("order_items")
+}
+
+model ForumPost {
+  id        Int            @id @default(autoincrement())
+  authorId  Int
+  title     String         @db.VarChar(200)
+  body      String
+  tags      String[]
+  isHidden  Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  ForumComment[]
+  likes     PostLike[]
+
+  @@index([createdAt])
+  @@map("forum_posts")
+}
+
+model ForumComment {
+  id        Int       @id @default(autoincrement())
+  postId    Int
+  authorId  Int
+  body      String
+  isHidden  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  post      ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@map("forum_comments")
+}
+
+model PostLike {
+  postId    Int
+  userId    Int
+  createdAt DateTime  @default(now())
+  post      ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@map("post_likes")
+}
+
+model Article {
+  id          Int         @id @default(autoincrement())
+  authorId    Int
+  kind        ArticleKind @default(ARTICLE)
+  title       String      @db.VarChar(200)
+  summary     String      @db.VarChar(400)
+  body        String
+  mediaUrl    String?
+  isPublished Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  author      User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@map("articles")
+}
+
+model Feedback {
+  id        Int            @id @default(autoincrement())
+  patientId Int
+  doctorId  Int?
+  rating    Int
+  category  String         @db.VarChar(40)
+  comment   String
+  status    FeedbackStatus @default(NEW)
+  adminNote String?
+  createdAt DateTime       @default(now())
+  patient   Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor    Doctor?        @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+
+  @@map("feedback")
+}

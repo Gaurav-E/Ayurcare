@@ -1,0 +1,65 @@
+# Run the whole AyurCare stack:  docker compose up --build
+# Then open http://localhost:8080  (demo logins are in the README).
+#
+# Secrets: the defaults below are for local development only. For any real
+# deployment, create a .env file next to this one (see .env.example) and set
+# your own values.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ayurcare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ayurcare}
+      POSTGRES_DB: ayurcare
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ayurcare"]
+      interval: 5s
+      retries: 10
+
+  ml:
+    build: ./services/ml
+    environment:
+      ML_API_KEY: ${ML_API_KEY:-local-dev-ml-key}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://ayurcare:${POSTGRES_PASSWORD:-ayurcare}@db:5432/ayurcare
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-only-access-secret-change-me-0000}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-only-refresh-secret-change-me-000}
+      ML_SERVICE_URL: http://ml:8000
+      ML_API_KEY: ${ML_API_KEY:-local-dev-ml-key}
+      CORS_ORIGIN: http://localhost:8080
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+    volumes:
+      - uploads:/app/apps/api/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      ml:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  db-data:
+  uploads:

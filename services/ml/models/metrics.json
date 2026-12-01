@@ -1,0 +1,179 @@
+{
+  "model_version": "prakriti-2.0.0",
+  "trained_at": "2026-12-01T12:45:03+00:00",
+  "sklearn_version": "1.9.1",
+  "dataset": {
+    "rows": 6000,
+    "train": 4800,
+    "test": 1200,
+    "class_counts": {
+      "Pitta": 1654,
+      "Vata": 1596,
+      "Kapha": 1563,
+      "Vata-Pitta": 384,
+      "Pitta-Kapha": 348,
+      "Vata-Kapha": 265,
+      "Tridoshic": 190
+    }
+  },
+  "selected_model": "logistic_regression",
+  "cv_comparison": {
+    "logistic_regression": {
+      "cv_accuracy": 0.7698,
+      "cv_f1_macro": 0.5189,
+      "cv_f1_macro_std": 0.0127
+    },
+    "logistic_regression_balanced": {
+      "cv_accuracy": 0.7121,
+      "cv_f1_macro": 0.5824,
+      "cv_f1_macro_std": 0.0104
+    },
+    "random_forest": {
+      "cv_accuracy": 0.7567,
+      "cv_f1_macro": 0.3721,
+      "cv_f1_macro_std": 0.0141
+    },
+    "hist_gradient_boosting": {
+      "cv_accuracy": 0.7342,
+      "cv_f1_macro": 0.4596,
+      "cv_f1_macro_std": 0.0143
+    }
+  },
+  "test": {
+    "accuracy": 0.7692,
+    "f1_macro": 0.5272,
+    "dominant_dosha_overlap": 0.9033,
+    "percentages_mae": 6.43,
+    "labels": [
+      "Kapha",
+      "Pitta",
+      "Pitta-Kapha",
+      "Tridoshic",
+      "Vata",
+      "Vata-Kapha",
+      "Vata-Pitta"
+    ],
+    "confusion_matrix": [
+      [
+        283,
+        3,
+        10,
+        0,
+        3,
+        13,
+        0
+      ],
+      [
+        9,
+        292,
+        8,
+        3,
+        7,
+        0,
+        12
+      ],
+      [
+        21,
+        21,
+        26,
+        1,
+        1,
+        0,
+        0
+      ],
+      [
+        11,
+        8,
+        2,
+        1,
+        9,
+        3,
+        4
+      ],
+      [
+        4,
+        8,
+        0,
+        1,
+        285,
+        5,
+        16
+      ],
+      [
+        21,
+        1,
+        0,
+        0,
+        18,
+        13,
+        0
+      ],
+      [
+        1,
+        21,
+        0,
+        2,
+        28,
+        2,
+        23
+      ]
+    ],
+    "report": {
+      "Kapha": {
+        "precision": 0.8085714285714286,
+        "recall": 0.907051282051282,
+        "f1-score": 0.8549848942598187,
+        "support": 312.0
+      },
+      "Pitta": {
+        "precision": 0.8248587570621468,
+        "recall": 0.8821752265861027,
+        "f1-score": 0.8525547445255475,
+        "support": 331.0
+      },
+      "Pitta-Kapha": {
+        "precision": 0.5652173913043478,
+        "recall": 0.37142857142857144,
+        "f1-score": 0.4482758620689655,
+        "support": 70.0
+      },
+      "Tridoshic": {
+        "precision": 0.125,
+        "recall": 0.02631578947368421,
+        "f1-score": 0.043478260869565216,
+        "support": 38.0
+      },
+      "Vata": {
+        "precision": 0.811965811965812,
+        "recall": 0.8934169278996865,
+        "f1-score": 0.8507462686567164,
+        "support": 319.0
+      },
+      "Vata-Kapha": {
+        "precision": 0.3611111111111111,
+        "recall": 0.24528301886792453,
+        "f1-score": 0.29213483146067415,
+        "support": 53.0
+      },
+      "Vata-Pitta": {
+        "precision": 0.41818181818181815,
+        "recall": 0.2987012987012987,
+        "f1-score": 0.3484848484848485,
+        "support": 77.0
+      },
+      "accuracy": 0.7691666666666667,
+      "macro avg": {
+        "precision": 0.5592723311709521,
+        "recall": 0.5177674450012215,
+        "f1-score": 0.5272371014751623,
+        "support": 1200.0
+      },
+      "weighted avg": {
+        "precision": 0.7333114454992864,
+        "recall": 0.7691666666666667,
+        "f1-score": 0.7464057756726105,
+        "support": 1200.0
+      }
+    }
+  }
+}
